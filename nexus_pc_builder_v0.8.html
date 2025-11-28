@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nexus 360 Ultimate Builder</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --bg-dark: #050505;
+            --bg-panel: #0f0f11;
+            --primary: #ff9900;
+            --accent: #00f2ff;
+            --danger: #ff2a2a;
+            --success: #00ff88;
+            --text: #ececec;
+            --text-muted: #888;
+            --border: #333;
+            --sidebar-width: 340px;
+        }
+
+        * { box-sizing: border-box; user-select: none; }
+
+        body {
+            margin: 0;
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background: var(--bg-dark);
+            color: var(--text);
+            height: 100vh;
+            display: flex;
+            overflow: hidden;
+        }
+
+        .sidebar {
+            width: var(--sidebar-width);
+            background: var(--bg-panel);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            z-index: 60;
+            box-shadow: 5px 0 20px rgba(0,0,0,0.5);
+        }
+
+        .logo {
+            padding: 20px;
+            font-size: 1.4rem;
+            font-weight: 900;
+            background: linear-gradient(45deg, #fff, var(--accent));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            border-bottom: 1px solid var(--border);
+            display: flex; align-items: center; gap: 10px;
+        }
+
+        .menu { flex: 1; overflow-y: auto; padding: 10px; }
+        
+        .menu-btn {
+            width: 100%; padding: 15px; margin-bottom: 6px;
+            background: transparent; border: 1px solid transparent;
+            border-radius: 8px; color: var(--text-muted);
+            text-align: left; cursor: pointer;
+            display: flex; justify-content: space-between; align-items: center;
+            transition: 0.2s;
+        }
+        .menu-btn:hover { background: #1a1a1a; color: #fff; }
+        .menu-btn.active { background: rgba(0, 242, 255, 0.05); border-color: var(--accent); color: var(--accent); }
+        .menu-btn.done { border-left: 3px solid var(--success); }
+        .menu-btn.done i.status { color: var(--success); }
+
+        .checkout-area {
+            padding: 20px; background: #111; border-top: 1px solid var(--border);
+        }
+        .total-price { font-size: 1.6rem; font-weight: bold; display: block; margin-bottom: 10px; color: #fff; }
+        
+        .btn-checkout {
+            width: 100%; padding: 12px; background: var(--primary); color: #000;
+            border: none; border-radius: 6px; font-weight: bold;
+            cursor: pointer; font-size: 1rem; transition: 0.2s;
+            display: flex; align-items: center; justify-content: center; gap: 10px;
+        }
+        .btn-checkout:hover { background: #ffac33; transform: translateY(-2px); }
+
+        .drawer {
+            position: absolute; left: var(--sidebar-width); top: 0; bottom: 0;
+            width: 420px; background: rgba(15, 15, 17, 0.98);
+            border-right: 1px solid var(--border);
+            backdrop-filter: blur(15px);
+            transform: translateX(-100%); opacity: 0;
+            transition: 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            z-index: 50; display: flex; flex-direction: column;
+            box-shadow: 10px 0 30px rgba(0,0,0,0.5);
+        }
+        .drawer.open { transform: translateX(0); opacity: 1; }
+
+        .drawer-header { padding: 20px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; background: #161618; }
+        .drawer-header h3 { margin:0; font-size: 1.1rem; }
+        
+        .product-list { flex: 1; overflow-y: auto; padding: 15px; }
+        
+        .card {
+            background: #1f1f23; border: 1px solid #333; border-radius: 8px;
+            padding: 15px; margin-bottom: 12px; cursor: pointer; transition: 0.2s;
+            position: relative; overflow: hidden;
+        }
+        .card:hover { border-color: var(--accent); background: #25252a; }
+        .card.selected { border-color: var(--success); background: rgba(0, 255, 136, 0.05); }
+        
+        .card.disabled { opacity: 0.4; pointer-events: none; filter: grayscale(1); }
+        .card.disabled::after {
+            content: 'INCOMPATIBLE'; position: absolute; top: 10px; right: 10px;
+            font-size: 0.6rem; background: var(--danger); color: white; padding: 2px 6px; border-radius: 4px;
+        }
+
+        .card-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
+        .card-name { font-weight: 600; color: #fff; font-size: 0.95rem; }
+        .card-price { color: var(--primary); font-weight: bold; }
+        
+        .spec-grid { display: flex; gap: 10px; margin-top: 8px; flex-wrap: wrap; }
+        .spec-tag {
+            background: #333; color: #bbb; padding: 3px 8px; border-radius: 4px;
+            font-size: 0.75rem; display: flex; align-items: center; gap: 5px;
+        }
+        .spec-tag.highlight { color: var(--accent); background: rgba(0, 242, 255, 0.1); }
+
+        .stage {
+            flex: 1; background: radial-gradient(circle at center, #1a1a20 0%, #000 100%);
+            position: relative; perspective: 1500px; overflow: hidden; cursor: grab;
+        }
+        .stage:active { cursor: grabbing; }
+
+        .scene-container {
+            width: 100%; height: 100%; display: flex; justify-content: center; align-items: center;
+            transform-style: preserve-3d;
+        }
+
+        .pc-case {
+            width: 300px; height: 500px; position: relative;
+            transform-style: preserve-3d; transform: rotateY(-30deg);
+            transition: transform 0.1s linear;
+        }
+
+        .face {
+            position: absolute; box-shadow: 0 0 20px rgba(0,0,0,0.5);
+            display: flex; align-items: center; justify-content: center;
+            backface-visibility: visible;
+        }
+
+        .face.front { width: 300px; height: 500px; transform: translateZ(250px); background: rgba(20,20,20,0.9); border: 1px solid #333; }
+        .face.back  { width: 300px; height: 500px; transform: rotateY(180deg) translateZ(250px); background: #111; border: 1px solid #333; }
+        .face.right { width: 500px; height: 500px; transform: rotateY(90deg) translateZ(150px); background: #151515; border: 1px solid #333; }
+        .face.left  { width: 500px; height: 500px; transform: rotateY(-90deg) translateZ(150px); background: rgba(100, 200, 255, 0.05); border: 4px solid #333; }
+        .face.top   { width: 300px; height: 500px; transform: rotateX(90deg) translateZ(250px); background: #111; }
+        .face.bottom{ width: 300px; height: 500px; transform: rotateX(-90deg) translateZ(250px); background: #000; box-shadow: 0 50px 100px #000; }
+
+        .internals {
+            position: absolute; width: 500px; height: 500px;
+            transform: rotateY(-90deg) translateZ(140px);
+            transform-style: preserve-3d; pointer-events: none;
+        }
+
+        .block-3d {
+            position: absolute; transform-style: preserve-3d; opacity: 0; transition: 0.5s;
+        }
+        .block-3d.active { opacity: 1; }
+        .block-3d div { position: absolute; backface-visibility: visible; }
+
+        #part-mobo {
+            width: 400px; height: 400px; top: 50px; left: 50px;
+            background: #222; border: 2px solid #444;
+            background-image: linear-gradient(#333 1px, transparent 1px), linear-gradient(90deg, #333 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+
+        #part-gpu {
+            width: 350px; height: 60px; top: 280px; left: 70px;
+            transform: translateZ(50px);
+        }
+        #part-gpu .side-f { width: 350px; height: 60px; background: #111; border: 1px solid #555; transform: translateZ(25px); display:flex; align-items:center; justify-content:flex-end; color:#fff; font-weight:bold; padding-right:20px; }
+        #part-gpu .side-b { width: 350px; height: 60px; background: #111; transform: translateZ(-25px); }
+        #part-gpu .side-t { width: 350px; height: 50px; background: #222; transform: rotateX(90deg) translateZ(30px); border-top: 2px solid var(--success); }
+        #part-gpu .side-d { width: 350px; height: 50px; background: #000; transform: rotateX(-90deg) translateZ(30px); }
+        #part-gpu .side-l { width: 50px; height: 60px; background: #333; transform: rotateY(-90deg) translateZ(25px); }
+        #part-gpu .side-r { width: 50px; height: 60px; background: #333; transform: rotateY(90deg) translateZ(325px); }
+
+        #part-cooler {
+            width: 100px; height: 100px; top: 120px; left: 180px;
+            transform: translateZ(40px);
+        }
+        #part-cooler .fan-face { width: 100px; height: 100px; background: radial-gradient(#333, #000); border-radius:50%; border: 4px solid var(--accent); transform: translateZ(20px); }
+        
+        #part-ram {
+            width: 10px; height: 100px; top: 120px; left: 310px;
+            transform: translateZ(10px);
+        }
+        #part-ram .stick {
+            width: 8px; height: 100px; background: var(--danger);
+            position: absolute; box-shadow: 0 0 10px var(--danger);
+        }
+        
+        #part-psu {
+            width: 200px; height: 100px; bottom: 10px; left: 20px;
+            transform: translateZ(100px);
+        }
+        #part-psu .psu-face { width: 200px; height: 100px; background: #151515; border: 1px solid #444; display:flex; align-items:center; justify-content:center; font-weight:900; color:#333; font-size:2rem; }
+
+        .watt-hud {
+            position: absolute; bottom: 30px; right: 30px;
+            width: 280px; padding: 20px;
+            background: rgba(10, 10, 10, 0.85); border: 1px solid #333; border-left: 4px solid var(--accent);
+            backdrop-filter: blur(10px); border-radius: 4px; z-index: 100;
+        }
+        .watt-title { font-size: 0.8rem; text-transform: uppercase; color: var(--text-muted); margin-bottom: 10px; display: flex; justify-content: space-between; }
+        .watt-val { font-size: 1.2rem; font-weight: bold; color: #fff; }
+        .watt-bar-bg { width: 100%; height: 6px; background: #333; margin-top: 8px; border-radius: 3px; }
+        .watt-bar-fill { height: 100%; width: 0%; background: var(--accent); border-radius: 3px; transition: 0.5s; box-shadow: 0 0 10px var(--accent); }
+        .watt-bar-fill.danger { background: var(--danger); box-shadow: 0 0 10px var(--danger); }
+
+        .modal-overlay {
+            position: fixed; inset: 0; background: rgba(0,0,0,0.9); z-index: 200;
+            display: none; align-items: center; justify-content: center;
+        }
+        .modal-overlay.active { display: flex; }
+        .modal { width: 500px; background: #18181b; border: 1px solid #333; border-radius: 8px; padding: 20px; max-height: 70vh; overflow-y: auto; }
+        .modal h2 { margin-top: 0; }
+        .modal-item { padding: 10px; border-bottom: 1px solid #333; display: flex; justify-content: space-between; align-items: center; }
+        .amazon-link { background: var(--primary); color: #000; text-decoration: none; padding: 5px 12px; border-radius: 4px; font-size: 0.8rem; font-weight: bold; }
+        .amazon-link:hover { background: #ffac33; }
+    </style>
+</head>
+<body>
+
+    <div class="sidebar">
+        <div class="logo"><i class="fa-solid fa-microchip"></i> NEXUS 360 PRO</div>
+        <div class="menu" id="menu"></div>
+        <div class="checkout-area">
+            <span class="total-price">₹<span id="total">0</span></span>
+            <button class="btn-checkout" onclick="showCheckout()">
+                Buy on Amazon <i class="fa-brands fa-amazon"></i>
+            </button>
+        </div>
+    </div>
+
+    <div class="drawer" id="drawer">
+        <div class="drawer-header">
+            <h3 id="drawer-title">Select Component</h3>
+            <button onclick="closeDrawer()" style="background:none; border:none; color:#fff; cursor:pointer;"><i class="fa-solid fa-xmark fa-lg"></i></button>
+        </div>
+        <div class="product-list" id="list"></div>
+    </div>
+
+    <div class="stage" id="stage">
+        <div class="scene-container">
+            <div class="pc-case" id="pcCase">
+                <div class="face front"></div>
+                <div class="face back"></div>
+                <div class="face right"></div>
+                <div class="face left"></div>
+                
+                <div class="internals">
+                    <div id="part-mobo" class="block-3d"></div>
+                    <div id="part-gpu" class="block-3d">
+                        <div class="side-f">RTX GPU</div>
+                        <div class="side-b"></div>
+                        <div class="side-t"></div>
+                        <div class="side-d"></div>
+                        <div class="side-l"></div>
+                        <div class="side-r"></div>
+                    </div>
+                    <div id="part-cooler" class="block-3d">
+                        <div class="fan-face"></div>
+                    </div>
+                    <div id="part-ram" class="block-3d">
+                        <div class="stick" style="left:0"></div>
+                        <div class="stick" style="left:15px"></div>
+                    </div>
+                    <div id="part-psu" class="block-3d">
+                        <div class="psu-face">PSU</div>
+                    </div>
+                </div>
+
+                <div class="face top"></div>
+                <div class="face bottom"></div>
+            </div>
+        </div>
+
+        <div class="watt-hud">
+            <div class="watt-title">
+                <span><i class="fa-solid fa-bolt"></i> POWER LOAD</span>
+                <span id="watt-rec">Rec: 0W</span>
+            </div>
+            <div class="watt-val"><span id="curr-watt">0</span>W / <span id="max-watt" style="color:#666">0W</span></div>
+            <div class="watt-bar-bg">
+                <div class="watt-bar-fill" id="watt-bar"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="modal">
+        <div class="modal">
+            <h2 style="margin-top:0">Shopping List</h2>
+            <div id="cart-content" style="margin-bottom:20px;"></div>
+            <button class="btn-checkout" onclick="document.getElementById('modal').classList.remove('active')">Close</button>
+        </div>
+    </div>
+
+    <script>
+        const catalog = {
+            cpu: [
+                { id: 'c1',  name: 'AMD Ryzen 5 7600',        price: 16999, watts: 65,  socket: 'am5',    meta: 'AM5 • 6C/12T • Zen 4' },
+                { id: 'c2',  name: 'AMD Ryzen 7 7700',        price: 25500, watts: 105, socket: 'am5',    meta: 'AM5 • 8C/16T • Zen 4' },
+                { id: 'c3',  name: 'AMD Ryzen 7 7800X3D',     price: 36000, watts: 120, socket: 'am5',    meta: 'AM5 • 3D V-Cache • Gaming' },
+                { id: 'c4',  name: 'AMD Ryzen 7 9800X3D',     price: 42500, watts: 120, socket: 'am5',    meta: 'Ryzen 9000 • X3D • Zen 5' },
+                { id: 'c5',  name: 'AMD Ryzen 9 9900X3D',     price: 58000, watts: 170, socket: 'am5',    meta: 'Ryzen 9000 • 12C/24T • X3D' },
+                { id: 'c6',  name: 'AMD Ryzen 9 9950X3D',     price: 66000, watts: 170, socket: 'am5',    meta: 'Ryzen 9000 • 16C/32T • X3D' },
+                { id: 'c7',  name: 'Intel Core i5-14400F',    price: 18500, watts: 65,  socket: 'lga1700', meta: 'LGA1700 • 10C/16T' },
+                { id: 'c8',  name: 'Intel Core i5-14600K',    price: 27999, watts: 125, socket: 'lga1700', meta: 'LGA1700 • OC-Ready' },
+                { id: 'c9',  name: 'Intel Core i7-14700K',    price: 36500, watts: 220, socket: 'lga1700', meta: 'LGA1700 • 20C/28T' },
+                { id: 'c10', name: 'Intel Core i9-14900K',    price: 53000, watts: 253, socket: 'lga1700', meta: 'LGA1700 • Flagship' },
+                { id: 'c11', name: 'Intel Core Ultra 7 265K', price: 39000, watts: 125, socket: 'lga1851', meta: 'LGA1851 • Next-Gen' },
+                { id: 'c12', name: 'Intel Core Ultra 9 285K', price: 58000, watts: 250, socket: 'lga1851', meta: 'LGA1851 • High-End' }
+            ],
+
+            mobo: [
+                { id: 'm1',  name: 'MSI PRO B650M-P',            price: 11500, watts: 45, socket: 'am5',    type: 'ddr5', meta: 'B650 • mATX • DDR5' },
+                { id: 'm2',  name: 'Gigabyte B650 Aorus Elite AX',price: 18500, watts: 55, socket: 'am5',   type: 'ddr5', meta: 'B650 • Wi-Fi' },
+                { id: 'm3',  name: 'ASUS TUF Gaming B650-Plus',  price: 19500, watts: 60, socket: 'am5',    type: 'ddr5', meta: 'TUF • 14+2 Phases' },
+                { id: 'm4',  name: 'MSI MAG X670E Tomahawk',     price: 28500, watts: 70, socket: 'am5',    type: 'ddr5', meta: 'X670E • PCIe 5.0' },
+                { id: 'm5',  name: 'ASUS ROG X870E Crosshair',   price: 48000, watts: 80, socket: 'am5',    type: 'ddr5', meta: 'X870E • Ryzen 9000' },
+                { id: 'm6',  name: 'MSI B760M Bomber DDR4',      price: 9800,  watts: 40, socket: 'lga1700', type: 'ddr4', meta: 'B760 • mATX • DDR4' },
+                { id: 'm7',  name: 'ASUS Prime B760-Plus D4',    price: 12500, watts: 45, socket: 'lga1700', type: 'ddr4', meta: 'B760 • Budget Intel' },
+                { id: 'm8',  name: 'Gigabyte Z790 Aorus Elite AX',price: 26500, watts: 60, socket: 'lga1700', type: 'ddr5', meta: 'Z790 • DDR5' },
+                { id: 'm9',  name: 'ASUS TUF Gaming Z790-Plus',  price: 24500, watts: 65, socket: 'lga1700', type: 'ddr5', meta: 'Z790 • TUF' },
+                { id: 'm10', name: 'Gigabyte Z890 Aorus Pro X',  price: 48000, watts: 75, socket: 'lga1851', type: 'ddr5', meta: 'Z890 • Next-Gen DDR5' },
+                { id: 'm11', name: 'ASUS ROG Maximus Z890 Hero', price: 65000, watts: 85, socket: 'lga1851', type: 'ddr5', meta: 'Z890 • Enthusiast' }
+            ],
+
+            ram: [
+                { id: 'r1', name: 'Corsair Vengeance 16GB DDR4-3200',  price: 3200, watts: 5,  type: 'ddr4', meta: '2x8GB • CL16' },
+                { id: 'r2', name: 'G.Skill Ripjaws V 32GB DDR4-3600',  price: 6500, watts: 8,  type: 'ddr4', meta: '2x16GB • CL18' },
+                { id: 'r3', name: 'Team T-Force 32GB DDR4-4000',      price: 8200, watts: 9,  type: 'ddr4', meta: '2x16GB • OC' },
+                { id: 'r4', name: 'XPG Lancer 16GB DDR5-5200',        price: 4800, watts: 5,  type: 'ddr5', meta: '2x8GB • Entry DDR5' },
+                { id: 'r5', name: 'Corsair Vengeance 32GB DDR5-6000', price: 9500, watts: 10, type: 'ddr5', meta: '2x16GB • XMP' },
+                { id: 'r6', name: 'G.Skill Trident Z5 RGB 32GB-6400', price: 11200, watts: 11, type: 'ddr5', meta: '2x16GB • RGB' },
+                { id: 'r7', name: 'Crucial Pro 32GB DDR5-6000',       price: 8200, watts: 10, type: 'ddr5', meta: '2x16GB • Low-Profile' },
+                { id: 'r8', name: 'Kingston Fury Beast 32GB DDR5-5600', price: 7800, watts: 9, type: 'ddr5', meta: '2x16GB • Mainstream' },
+                { id: 'r9', name: 'Corsair Dominator Titanium 64GB-7200', price: 26000, watts: 15, type: 'ddr5', meta: '2x32GB • Creator' },
+                { id: 'r10', name: 'G.Skill Royal 32GB DDR5-7200',    price: 21000, watts: 12, type: 'ddr5', meta: '2x16GB • Showpiece' }
+            ],
+
+            gpu: [
+                { id: 'g1',  name: 'NVIDIA GeForce RTX 4060 8GB',      price: 28500,  watts: 115, meta: '1080p • DLSS 3' },
+                { id: 'g2',  name: 'NVIDIA GeForce RTX 4070 SUPER 12GB', price: 58000, watts: 220, meta: '1440p High FPS' },
+                { id: 'g3',  name: 'NVIDIA GeForce RTX 4070 Ti SUPER', price: 78000,  watts: 285, meta: '1440p / Entry 4K' },
+                { id: 'g4',  name: 'NVIDIA GeForce RTX 4080 SUPER',    price: 98000,  watts: 320, meta: '4K DLSS 3' },
+                { id: 'g5',  name: 'NVIDIA GeForce RTX 4090 24GB',     price: 185000, watts: 450, meta: '4K Ultra' },
+                { id: 'g6',  name: 'NVIDIA GeForce RTX 5070 16GB',     price: 65000,  watts: 260, meta: 'Next-Gen 1440p' },
+                { id: 'g7',  name: 'NVIDIA GeForce RTX 5070 Ti 16GB',  price: 78000,  watts: 285, meta: '1440p+ DLSS 4' },
+                { id: 'g8',  name: 'NVIDIA GeForce RTX 5080 20GB',     price: 115000, watts: 360, meta: 'High-end 4K' },
+                { id: 'g9',  name: 'NVIDIA GeForce RTX 5090 32GB',     price: 199000, watts: 575, meta: 'Flagship 4K/8K' },
+                { id: 'g10', name: 'AMD Radeon RX 7700 XT 12GB',       price: 39000,  watts: 245, meta: '1440p Value' },
+                { id: 'g11', name: 'AMD Radeon RX 7800 XT 16GB',       price: 52000,  watts: 263, meta: '1440p Max' },
+                { id: 'g12', name: 'Intel Arc A770 16GB',              price: 29000,  watts: 225, meta: 'Budget Ray-tracing' }
+            ],
+
+            cooler: [
+                { id: 'cool1', name: 'Deepcool AG400 Air',             price: 1800, watts: 5,  meta: 'Single Tower Air' },
+                { id: 'cool2', name: 'Cooler Master Hyper 212 Halo',   price: 2800, watts: 6,  meta: 'Legendary Air' },
+                { id: 'cool3', name: 'Deepcool AK620 Digital',         price: 6500, watts: 8,  meta: 'Dual-Tower Air' },
+                { id: 'cool4', name: 'Noctua NH-D15 chromax.black',    price: 9500, watts: 8,  meta: 'Silence Focused' },
+                { id: 'cool5', name: 'Deepcool LE520 240mm AIO',       price: 5200, watts: 12, meta: '240mm AIO' },
+                { id: 'cool6', name: 'Cooler Master ML240L V2',        price: 5500, watts: 12, meta: '240mm RGB AIO' },
+                { id: 'cool7', name: 'NZXT Kraken 240 RGB',            price: 12500, watts: 15, meta: 'LCD Display' },
+                { id: 'cool8', name: 'Lian Li Galahad II Trinity 360', price: 13500, watts: 18, meta: '360mm AIO' },
+                { id: 'cool9', name: 'Corsair iCUE H150i Elite',       price: 18000, watts: 18, meta: '360mm AIO RGB' },
+                { id: 'cool10', name: 'ASUS ROG Ryujin III 360',       price: 28000, watts: 20, meta: 'AIO • OLED' }
+            ],
+
+            storage: [
+                { id: 's1', name: 'Kingston NV2 1TB Gen4',             price: 5100, watts: 4, meta: 'Basic Gen4 NVMe' },
+                { id: 's2', name: 'WD Blue SN580 1TB',                 price: 5600, watts: 4, meta: 'Budget NVMe' },
+                { id: 's3', name: 'Crucial P3 Plus 1TB',               price: 6200, watts: 5, meta: 'Gen4 Value' },
+                { id: 's4', name: 'Samsung 980 Pro 1TB',               price: 8500, watts: 6, meta: 'Gen4 Performance' },
+                { id: 's5', name: 'WD Black SN850X 1TB',               price: 9200, watts: 6, meta: 'High-End Gen4' },
+                { id: 's6', name: 'Samsung 990 Pro 2TB',               price: 16500, watts: 8, meta: 'Creator-Grade' },
+                { id: 's7', name: 'Seagate FireCuda 530 1TB',          price: 9500, watts: 7, meta: 'Heatsink Included' },
+                { id: 's8', name: 'Corsair MP700 1TB Gen5',            price: 14500, watts: 10, meta: 'PCIe 5.0 NVMe' },
+                { id: 's9', name: 'Crucial T700 2TB Gen5',             price: 28000, watts: 12, meta: 'Extreme Gen5' },
+                { id: 's10', name: 'WD Purple 4TB HDD',                price: 8500, watts: 6, meta: 'Surveillance HDD' }
+            ],
+
+            psu: [
+                { id: 'p1', name: 'Deepcool PK550D 550W Bronze',       price: 3800, cap: 550,  meta: 'Entry-Level' },
+                { id: 'p2', name: 'Cooler Master MWE 650 Bronze',      price: 4500, cap: 650,  meta: 'Budget 650W' },
+                { id: 'p3', name: 'Corsair CX650',                     price: 5200, cap: 650,  meta: 'Bronze Reliable' },
+                { id: 'p4', name: 'MSI MAG A750GL Gold',               price: 7800, cap: 750,  meta: 'Gold Modular' },
+                { id: 'p5', name: 'Corsair RM750e Gold',               price: 9200, cap: 750,  meta: 'ATX 3.0 Ready' },
+                { id: 'p6', name: 'Deepcool PQ850M Gold',              price: 8500, cap: 850,  meta: '850W Modular' },
+                { id: 'p7', name: 'MSI MPG A850G PCIe 5',              price: 11500, cap: 850, meta: 'RTX 50 Ready' },
+                { id: 'p8', name: 'Corsair RM1000e Gold',              price: 14500, cap: 1000, meta: 'High-End 1000W' },
+                { id: 'p9', name: 'ASUS Thor 1000W Platinum',          price: 24000, cap: 1000, meta: 'OLED Panel' },
+                { id: 'p10', name: 'Thermaltake Toughpower GF3 1200W', price: 18500, cap: 1200, meta: 'For RTX 5090' }
+            ],
+
+            cabinet: [
+                { id: 'cab1', name: 'Ant Esports ICE-100',             price: 2800,  meta: 'Budget ATX Mesh' },
+                { id: 'cab2', name: 'Galax Revolution 05',             price: 4200,  meta: 'Airflow Front' },
+                { id: 'cab3', name: 'Deepcool CC560',                  price: 4500,  meta: '4x ARGB Fans' },
+                { id: 'cab4', name: 'MSI MAG Forge 112R',              price: 5200,  meta: 'Tempered Glass' },
+                { id: 'cab5', name: 'Corsair 4000D Airflow',           price: 6800,  meta: 'Clean & Airy' },
+                { id: 'cab6', name: 'NZXT H5 Flow',                    price: 7800,  meta: 'Minimalist' },
+                { id: 'cab7', name: 'Lian Li Lancool 216',             price: 8500,  meta: 'Front 160mm Fans' },
+                { id: 'cab8', name: 'Lian Li O11 Dynamic Evo',         price: 14500, meta: 'Showcase Glass' },
+                { id: 'cab9', name: 'Hyte Y60',                        price: 18500, meta: 'Fishtank Style' },
+                { id: 'cab10', name: 'NZXT H9 Elite',                  price: 21000, meta: 'Dual-Chamber Glass' }
+            ]
+        };
+
+        const cats = [
+            { id: 'cpu', label: 'Processor', icon: 'fa-microchip' },
+            { id: 'mobo', label: 'Motherboard', icon: 'fa-chess-board' },
+            { id: 'ram', label: 'Memory (RAM)', icon: 'fa-memory' },
+            { id: 'gpu', label: 'Graphics Card', icon: 'fa-gamepad' },
+            { id: 'cooler', label: 'Cooling', icon: 'fa-fan' },
+            { id: 'storage', label: 'Storage', icon: 'fa-hdd' },
+            { id: 'psu', label: 'Power Supply', icon: 'fa-plug' },
+            { id: 'cabinet', label: 'Cabinet', icon: 'fa-box' }
+        ];
+
+        let build = {};
+        let activeCat = null;
+
+        let isDrag = false;
+        let startX = 0;
+        let rotY = -30;
+        
+        function init3D() {
+            const stage = document.getElementById('stage');
+            const el = document.getElementById('pcCase');
+            
+            stage.addEventListener('mousedown', e => { isDrag=true; startX=e.clientX; stage.style.cursor='grabbing'; });
+            window.addEventListener('mouseup', () => { isDrag=false; stage.style.cursor='grab'; });
+            window.addEventListener('mousemove', e => {
+                if(!isDrag) return;
+                rotY += (e.clientX - startX) * 0.5;
+                startX = e.clientX;
+                el.style.transform = `rotateY(${rotY}deg)`;
+            });
+        }
+
+        function init() {
+            renderMenu();
+            init3D();
+        }
+
+        function renderMenu() {
+            const menu = document.getElementById('menu');
+            menu.innerHTML = '';
+            cats.forEach(c => {
+                const has = !!build[c.id];
+                const btn = document.createElement('div');
+                btn.className = `menu-btn ${activeCat===c.id?'active':''} ${has?'done':''}`;
+                btn.onclick = () => openDrawer(c.id);
+                btn.innerHTML = `
+                    <span><i class="fa-solid ${c.icon}" style="width:25px"></i> ${c.label}</span>
+                    ${has
+                        ? `<span onclick="event.stopPropagation(); removeItem('${c.id}')" title="Remove selection" style="cursor:pointer;"><i class="status fa-solid fa-check"></i></span>`
+                        : '<i class="fa-solid fa-chevron-right" style="font-size:0.8rem"></i>'}
+                `;
+                menu.appendChild(btn);
+            });
+            
+            const total = Object.values(build).reduce((a,b) => a+b.price, 0);
+            document.getElementById('total').innerText = total.toLocaleString();
+            
+            calcPower();
+        }
+
+        function openDrawer(cat) {
+            activeCat = cat;
+            renderMenu();
+            const drawer = document.getElementById('drawer');
+            const list = document.getElementById('list');
+            document.getElementById('drawer-title').innerText = cats.find(x=>x.id===cat).label;
+            
+            list.innerHTML = '';
+            catalog[cat].forEach(item => {
+                const compat = checkCompat(cat, item);
+                const el = document.createElement('div');
+                el.className = `card ${build[cat]?.id===item.id?'selected':''} ${!compat?'disabled':''}`;
+                if(compat) el.onclick = () => selectItem(cat, item);
+                
+                el.innerHTML = `
+                    <div class="card-row">
+                        <span class="card-name">${item.name}</span>
+                        <span class="card-price">₹${item.price.toLocaleString()}</span>
+                    </div>
+                    <div class="spec-grid">
+                        ${item.socket ? `<span class="spec-tag highlight">${item.socket.toUpperCase()}</span>` : ''}
+                        ${item.type ? `<span class="spec-tag">${item.type.toUpperCase()}</span>` : ''}
+                        <span class="spec-tag">${item.meta}</span>
+                        ${item.watts ? `<span class="spec-tag"><i class="fa-solid fa-bolt"></i> ${item.watts}W</span>` : ''}
+                    </div>
+                `;
+                list.appendChild(el);
+            });
+            drawer.classList.add('open');
+        }
+
+        function checkCompat(cat, item) {
+            if(cat === 'mobo' && build.cpu && build.cpu.socket !== item.socket) return false;
+            if(cat === 'cpu' && build.mobo && build.mobo.socket !== item.socket) return false;
+            if(cat === 'ram' && build.mobo && build.mobo.type !== item.type) return false;
+            if(cat === 'mobo' && build.ram && build.ram.type !== item.type) return false;
+            return true;
+        }
+
+        function selectItem(cat, item) {
+            build[cat] = item;
+            closeDrawer();
+            renderMenu();
+            update3D(cat);
+        }
+
+        function removeItem(cat) {
+            delete build[cat];
+            const map = { mobo:'part-mobo', gpu:'part-gpu', cooler:'part-cooler', ram:'part-ram', psu:'part-psu' };
+            if(map[cat]) document.getElementById(map[cat]).classList.remove('active');
+            renderMenu();
+        }
+
+        function closeDrawer() {
+            document.getElementById('drawer').classList.remove('open');
+            activeCat = null;
+            renderMenu();
+        }
+
+        function update3D(cat) {
+            const map = { mobo:'part-mobo', gpu:'part-gpu', cooler:'part-cooler', ram:'part-ram', psu:'part-psu' };
+            if(map[cat]) document.getElementById(map[cat]).classList.add('active');
+        }
+
+        function calcPower() {
+            let load = 0;
+            let cap = 0;
+            Object.values(build).forEach(p => {
+                if(p.watts) load += p.watts;
+                if(p.cap) cap = p.cap;
+            });
+            if(load > 0) load += 50;
+
+            document.getElementById('curr-watt').innerText = load;
+            document.getElementById('max-watt').innerText = cap ? cap + 'W' : '---';
+            document.getElementById('watt-rec').innerText = 'Rec: ' + (load > 0 ? (load+100)+'W+' : '---');
+
+            const bar = document.getElementById('watt-bar');
+            if(cap > 0) {
+                const pct = Math.min((load/cap)*100, 100);
+                bar.style.width = pct + '%';
+                if(pct > 85) bar.classList.add('danger');
+                else bar.classList.remove('danger');
+            } else {
+                bar.style.width = '0%';
+            }
+        }
+
+        function showCheckout() {
+            const div = document.getElementById('cart-content');
+            div.innerHTML = '';
+            if(Object.keys(build).length === 0) div.innerHTML = "Build is empty!";
+            else {
+                Object.entries(build).forEach(([key, item]) => {
+                    const row = document.createElement('div');
+                    row.className = 'modal-item';
+                    const link = `https://www.amazon.in/s?k=${encodeURIComponent(item.name)}`;
+                    row.innerHTML = `
+                        <div>
+                            <strong>${item.name}</strong><br/>
+                            <small style="color:#888;">₹${item.price.toLocaleString()}</small>
+                        </div>
+                        <a href="${link}" target="_blank" class="amazon-link">Buy <i class="fa-solid fa-external-link"></i></a>
+                    `;
+                    div.appendChild(row);
+                });
+            }
+            document.getElementById('modal').classList.add('active');
+        }
+
+        init();
+    </script>
+</body>
+</html>
